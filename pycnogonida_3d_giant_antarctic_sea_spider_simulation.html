@@ -1,0 +1,2322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pycnogonida 3D: Giant Antarctic Sea Spider Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       DEEP-SEA ABYSSAL GLASSMORPHIC THEME & RESPONSIVE HUD
+       ========================================================================== */
+    :root {
+      --bg-abyss: #020813;
+      --panel-bg: rgba(5, 15, 30, 0.82);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --accent-cyan: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-emerald: #34d399;
+      --accent-rose: #fb7185;
+      --text-primary: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-abyss);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .hud-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Top Telemetry Header */
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .title-card {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 12px #38bdf8;
+      animation: pulseGlow 2.2s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.38); opacity: 1; }
+    }
+
+    .title-card h1 {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #f8fafc;
+    }
+
+    .title-card p {
+      margin: 2px 0 0;
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    .telemetry-strip {
+      padding: 7px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 78px;
+    }
+
+    .metric-label {
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .metric-val {
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .bar-track {
+      width: 76px;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.18s ease;
+    }
+
+    /* Left Scientific Controls Drawer */
+    .left-drawer {
+      position: fixed;
+      top: 74px;
+      left: 10px;
+      width: 278px;
+      max-width: calc(100vw - 20px);
+      max-height: calc(100vh - 148px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .left-drawer.collapsed {
+      transform: translateX(-115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .section-heading {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: #7dd3fc;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cam-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .mini-btn {
+      padding: 6px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.78);
+      color: #cbd5e1;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .mini-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #ffffff;
+    }
+
+    .mini-btn.active {
+      background: rgba(14, 116, 144, 0.78);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+    }
+
+    .slider-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: rgba(15, 23, 42, 0.62);
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #020813;
+      box-shadow: 0 0 10px #38bdf8;
+      cursor: pointer;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.69rem;
+      color: #cbd5e1;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Right Educational Biology & Prey Inspector Drawer */
+    .edu-card {
+      position: fixed;
+      top: 74px;
+      right: 10px;
+      width: 308px;
+      max-width: calc(100vw - 20px);
+      max-height: calc(100vh - 148px);
+      overflow-y: auto;
+      padding: 12px 14px;
+      z-index: 18;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .edu-card.collapsed {
+      transform: translateX(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .edu-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-bottom: 9px;
+    }
+
+    .edu-tab {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      color: var(--text-muted);
+      border-radius: 8px;
+      padding: 5px 4px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .edu-tab.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #e0f2fe;
+    }
+
+    .edu-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin: 0 0 5px;
+    }
+
+    .edu-body {
+      font-size: 0.72rem;
+      line-height: 1.48;
+      color: #cbd5e1;
+      margin: 0;
+    }
+
+    .edu-stat-pill {
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(2, 8, 19, 0.68);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      font-size: 0.67rem;
+      color: #bae6fd;
+    }
+
+    .prey-box {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 0.7rem;
+      color: #e2e8f0;
+    }
+
+    /* Bottom Action Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 9px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      z-index: 20;
+      max-width: calc(100vw - 16px);
+    }
+
+    .sim-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      background: rgba(15, 23, 42, 0.88);
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .sim-btn:hover {
+      background: rgba(30, 41, 59, 0.96);
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-1px);
+    }
+
+    .sim-btn.active-cyan {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.88), rgba(3, 105, 161, 0.92));
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    .sim-btn.active-amber {
+      background: linear-gradient(135deg, rgba(180, 83, 9, 0.88), rgba(217, 119, 6, 0.92));
+      border-color: #fbbf24;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+    }
+
+    .sim-btn.btn-emerald {
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+    }
+
+    .sim-btn.btn-emerald:hover {
+      background: rgba(6, 78, 59, 0.78);
+      border-color: #34d399;
+    }
+
+    /* Toast Pill */
+    .toast-msg {
+      position: fixed;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(5, 20, 38, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.24s ease;
+      z-index: 25;
+      text-align: center;
+      max-width: 90vw;
+    }
+
+    .toast-msg.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .title-card p { display: none; }
+      .telemetry-strip { gap: 8px; padding: 6px 9px; }
+      .metric { min-width: 60px; }
+      .bar-track { width: 54px; }
+      .left-drawer { top: 96px; left: 8px; width: calc(100vw - 16px); max-height: 42vh; }
+      .edu-card { top: auto; bottom: 68px; right: 8px; left: 8px; width: auto; max-height: 36vh; }
+      .bottom-dock { bottom: 8px; padding: 6px 7px; gap: 4px; }
+      .sim-btn { padding: 6px 8px; font-size: 0.68rem; }
+    }
+  </style>
+
+  <!-- Three.js & OrbitControls via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Telemetry Header -->
+  <header class="top-bar">
+    <div class="hud-panel title-card">
+      <span class="status-dot"></span>
+      <div>
+        <h1>Colossendeis australis · 3D Abyssal Simulation</h1>
+        <p>Drag Orbit · Scroll Zoom · Click Prey/Floor or WASD · Hotkeys 1–5, X, Space, P, R</p>
+      </div>
+    </div>
+
+    <div class="hud-panel telemetry-strip">
+      <div class="metric">
+        <span class="metric-label">Leg Diverticula</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <div class="bar-track"><div id="bar-nutrients" class="bar-fill" style="width:72%;background:#fbbf24;"></div></div>
+          <span id="val-nutrients" class="metric-val mono">72%</span>
+        </div>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Cuticle O₂ Diff.</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <div class="bar-track"><div id="bar-oxygen" class="bar-fill" style="width:94%;background:#38bdf8;"></div></div>
+          <span id="val-oxygen" class="metric-val mono">94%</span>
+        </div>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Proboscis</span>
+        <span id="val-proboscis-state" class="metric-val mono" style="color:#fb7185;">IDLE</span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Depth · Temp</span>
+        <span id="val-depth-temp" class="metric-val mono" style="color:#7dd3fc;">2,400 m · -1.8°C</span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Span · Drained</span>
+        <span id="val-span-prey" class="metric-val mono" style="color:#34d399;">52.0 cm · 0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Scientific & Environment Controls -->
+  <aside id="left-drawer" class="hud-panel left-drawer">
+    <div>
+      <div class="section-heading"><span>ROV Camera Presets (1–5)</span></div>
+      <div class="cam-grid">
+        <button class="mini-btn active" data-cam="chase">1. Chase</button>
+        <button class="mini-btn" data-cam="leg">2. Leg X-Ray</button>
+        <button class="mini-btn" data-cam="macro">3. Proboscis</button>
+        <button class="mini-btn" data-cam="sonar">4. Sonar</button>
+        <button class="mini-btn" data-cam="free" style="grid-column: span 2;">5. Free Orbit</button>
+      </div>
+    </div>
+
+    <div class="slider-block">
+      <div class="section-heading" style="margin-bottom:0;">
+        <span>Polar Gigantism Depth</span>
+        <span id="slider-depth-label" class="mono" style="color:#38bdf8;">2,400 m</span>
+      </div>
+      <input id="depth-slider" type="range" min="200" max="3500" step="50" value="2400" />
+      <div style="display:flex;justify-content:space-between;font-size:0.63rem;color:#94a3b8;">
+        <span>200m (32cm)</span>
+        <span id="o2-solubility-label" class="mono" style="color:#7dd3fc;">O₂: 365 µmol/kg</span>
+        <span>3500m (70cm)</span>
+      </div>
+    </div>
+
+    <div class="slider-block">
+      <div class="section-heading" style="margin-bottom:0;">
+        <span>X-Ray Cuticle Opacity</span>
+        <span id="slider-xray-label" class="mono" style="color:#7dd3fc;">30%</span>
+      </div>
+      <input id="xray-opacity-slider" type="range" min="8" max="96" step="2" value="30" />
+    </div>
+
+    <div class="slider-block">
+      <div class="section-heading" style="margin-bottom:0;">
+        <span>Simulation Speed</span>
+        <span id="slider-speed-label" class="mono" style="color:#fbbf24;">1.00x</span>
+      </div>
+      <input id="speed-slider" type="range" min="0.25" max="2.5" step="0.05" value="1.0" />
+    </div>
+
+    <div>
+      <div class="section-heading"><span>3D Physiological Systems</span></div>
+      <div class="legend-list">
+        <div class="legend-row">
+          <span class="swatch" style="background:#f59e0b;box-shadow:0 0 8px #f59e0b;"></span>
+          <span>Digestive Diverticula & Nutrient Boluses</span>
+        </div>
+        <div class="legend-row">
+          <span class="swatch" style="background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>
+          <span>Cuticular O₂ Diffusion & Hemolymph</span>
+        </div>
+        <div class="legend-row">
+          <span class="swatch" style="background:#fb7185;box-shadow:0 0 8px #fb7185;"></span>
+          <span>Muscular Proboscis & Suction Stream</span>
+        </div>
+        <div class="legend-row">
+          <span class="swatch" style="background:#34d399;box-shadow:0 0 8px #34d399;"></span>
+          <span>Cold-Seep Vents & Benthic Prey</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Biology Inspector & Active Prey Telemetry -->
+  <section id="edu-card" class="hud-panel edu-card">
+    <div class="edu-tabs">
+      <button class="edu-tab active" data-topic="gigantism">Gigantism</button>
+      <button class="edu-tab" data-topic="respiration">O₂ Cuticle</button>
+      <button class="edu-tab" data-topic="gut">Leg Gut</button>
+      <button class="edu-tab" data-topic="proboscis">Proboscis</button>
+    </div>
+    <h2 id="edu-title" class="edu-title">Polar Gigantism (50–70 cm Span)</h2>
+    <p id="edu-body" class="edu-body">
+      Frigid Antarctic abyssal water (-1.8°C) holds exceptionally high dissolved oxygen while slowing cold-blooded metabolic demand. This Oxygen-Temperature hypothesis allows Colossendeis sea spiders to grow massive leg spans up to 70 cm.
+    </p>
+    <div id="edu-stat" class="edu-stat-pill mono">
+      Metabolic Efficiency: High · Chitin Cuticle: Porous
+    </div>
+
+    <div class="prey-box mono">
+      <div style="color:#7dd3fc;font-size:0.63rem;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;">
+        Targeted Benthic Prey & Ecology
+      </div>
+      <div id="prey-target-info">Scanning seafloor for anemones, sea stars, glass sponges & polychaetes...</div>
+      <div id="prey-fluid-bar-wrap" style="margin-top:6px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:#cbd5e1;margin-bottom:2px;">
+          <span>Prey Fluid Reserve</span>
+          <span id="prey-fluid-pct">100%</span>
+        </div>
+        <div class="bar-track" style="width:100%;">
+          <div id="prey-fluid-fill" class="bar-fill" style="width:100%;background:#fb7185;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Status Toast -->
+  <div id="toast-msg" class="toast-msg"></div>
+
+  <!-- Bottom Action Dock -->
+  <nav class="hud-panel bottom-dock" aria-label="3D Simulation Controls">
+    <button id="btn-xray" class="sim-btn active-cyan" title="Toggle X-Ray Cutaway (X)">
+      <span>🔬</span> X-Ray: ON
+    </button>
+
+    <button id="btn-patrol" class="sim-btn active-cyan" title="Toggle Auto-Patrol / Foraging (P)">
+      <span>🧭</span> Auto-Patrol: ON
+    </button>
+
+    <button id="btn-hunt" class="sim-btn active-amber" title="Hunt & Inject Proboscis (Space)">
+      <span>💉</span> Feed / Proboscis
+    </button>
+
+    <button id="btn-spawn" class="sim-btn btn-emerald" title="Spawn 3D Benthic Prey">
+      <span>⭐</span> Spawn Prey
+    </button>
+
+    <button id="btn-audio" class="sim-btn" title="Toggle Procedural Web Audio Deep-Sea Sound">
+      <span>🔇</span> Audio: OFF
+    </button>
+
+    <button id="btn-reset" class="sim-btn" title="Reset Simulation (R)">
+      <span>↺</span> Reset
+    </button>
+
+    <button id="btn-hud" class="sim-btn" title="Toggle Side Panels">
+      <span>🎛️</span> HUD
+    </button>
+
+    <button id="btn-download" class="sim-btn" title="Export Standalone index.html for GitHub Pages">
+      <span>⬇️</span> GitHub HTML
+    </button>
+  </nav>
+
+  <script>
+    /**
+     * ============================================================================
+     * PYCNOGONIDA 3D: GIANT ANTARCTIC SEA SPIDER SIMULATION (100-POINT UPGRADE)
+     * - Procedural PBR Canvas Textures (Albedo, Bump, Roughness)
+     * - Custom GLSL Caustic Seabed & Fresnel Chitin Rim Shaders
+     * - 6-Podomere 8-Legged Articulation + Analytical 3D IK + Gait Blending
+     * - Internal Leg Digestive Diverticula Bolus Waves, Hemolymph & O2 Diffusion
+     * - Interactive 3D Benthic Prey (Anemones, Sea Stars, Glass Sponges, Worms)
+     * - Web Audio Procedural Deep-Sea Soundscape & One-Click GitHub index.html Export
+     * ============================================================================
+     */
+    (function () {
+      const container = document.getElementById('canvas-container');
+      const toastEl = document.getElementById('toast-msg');
+
+      // DOM References
+      const btnXray = document.getElementById('btn-xray');
+      const btnPatrol = document.getElementById('btn-patrol');
+      const btnHunt = document.getElementById('btn-hunt');
+      const btnSpawn = document.getElementById('btn-spawn');
+      const btnAudio = document.getElementById('btn-audio');
+      const btnReset = document.getElementById('btn-reset');
+      const btnHud = document.getElementById('btn-hud');
+      const btnDownload = document.getElementById('btn-download');
+
+      const leftDrawer = document.getElementById('left-drawer');
+      const eduCard = document.getElementById('edu-card');
+      const depthSlider = document.getElementById('depth-slider');
+      const xrayOpacitySlider = document.getElementById('xray-opacity-slider');
+      const speedSlider = document.getElementById('speed-slider');
+
+      const sliderDepthLabel = document.getElementById('slider-depth-label');
+      const sliderXrayLabel = document.getElementById('slider-xray-label');
+      const sliderSpeedLabel = document.getElementById('slider-speed-label');
+      const o2SolubilityLabel = document.getElementById('o2-solubility-label');
+
+      const barNutrients = document.getElementById('bar-nutrients');
+      const valNutrients = document.getElementById('val-nutrients');
+      const barOxygen = document.getElementById('bar-oxygen');
+      const valOxygen = document.getElementById('val-oxygen');
+      const valProboscisState = document.getElementById('val-proboscis-state');
+      const valDepthTemp = document.getElementById('val-depth-temp');
+      const valSpanPrey = document.getElementById('val-span-prey');
+
+      const eduTitle = document.getElementById('edu-title');
+      const eduBody = document.getElementById('edu-body');
+      const eduStat = document.getElementById('edu-stat');
+      const preyTargetInfo = document.getElementById('prey-target-info');
+      const preyFluidPct = document.getElementById('prey-fluid-pct');
+      const preyFluidFill = document.getElementById('prey-fluid-fill');
+
+      const EDU_TOPICS = {
+        gigantism: {
+          title: 'Polar Gigantism (50–70 cm Span)',
+          body: 'Frigid Antarctic abyssal water (-1.8°C) holds exceptionally high dissolved oxygen while slowing cold-blooded metabolic demand. This Oxygen-Temperature hypothesis allows Colossendeis sea spiders to grow massive leg spans up to 70 cm.',
+          stat: 'Metabolic Efficiency: High · Chitin Cuticle: Porous'
+        },
+        respiration: {
+          title: 'Cuticular Respiration & Hemolymph',
+          body: 'Sea spiders lack lungs, gills, or tracheae. Dissolved O₂ diffuses across their thin porous leg cuticle directly into hemolymph circulated by peristaltic gut motion and heart contractions.',
+          stat: 'Respiratory Organs: None · Diffusion: Porous Leg Cuticle'
+        },
+        gut: {
+          title: 'Leg-Distributed Digestive Diverticula',
+          body: 'Because the trunk is pencil-thin, the gut branches into long diverticula extending down all 8 walking legs, pushing nutrient boluses outward with peristaltic waves during and after suctorial feeding.',
+          stat: 'Diverticula Branches: 8 Legs · Peristalsis: Active'
+        },
+        proboscis: {
+          title: 'Muscular Proboscis Suction Feeding',
+          body: 'Using a long tubular proboscis with a three-way mouthpart tip and peristaltic pumping rings, Colossendeis pierces benthic prey and draws nutrient fluids back into its trunk and leg diverticula.',
+          stat: 'Tip: Tri-Radiate Mouthparts · Extraction: Suctorial'
+        }
+      };
+
+      const state = {
+        xrayMode: true,
+        xrayOpacity: 0.30,
+        autoPatrol: true,
+        simSpeed: 1.0,
+        panelsOpen: true,
+        audioEnabled: false,
+        depthMeters: 2400,
+        gigantismScale: 1.15,
+        nutrients: 72,
+        oxygen: 94,
+        preyDrained: 0,
+        cameraMode: 'chase',
+        keys: {},
+        toastTimer: null,
+        elapsed: 0
+      };
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          toastEl.classList.remove('visible');
+        }, 2800);
+      }
+
+      // ========================================================================
+      // 1. PROCEDURAL PBR CANVAS TEXTURES (ALBEDO, BUMP, ROUGHNESS, CHITIN)
+      // ========================================================================
+      function createSeabedTextures() {
+        const size = 512;
+        const albedoCanvas = document.createElement('canvas');
+        const bumpCanvas = document.createElement('canvas');
+        albedoCanvas.width = bumpCanvas.width = size;
+        albedoCanvas.height = bumpCanvas.height = size;
+
+        const aCtx = albedoCanvas.getContext('2d');
+        const bCtx = bumpCanvas.getContext('2d');
+
+        aCtx.fillStyle = '#142b44';
+        aCtx.fillRect(0, 0, size, size);
+        bCtx.fillStyle = '#808080';
+        bCtx.fillRect(0, 0, size, size);
+
+        // Fine abyssal silt grain & diatom speckles
+        for (let i = 0; i < 9500; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const r = 0.6 + Math.random() * 1.8;
+          const bright = Math.random() > 0.5;
+          aCtx.fillStyle = bright ? 'rgba(125, 211, 252, 0.05)' : 'rgba(2, 8, 19, 0.14)';
+          aCtx.beginPath();
+          aCtx.arc(x, y, r, 0, Math.PI * 2);
+          aCtx.fill();
+
+          const bVal = bright ? 165 : 95;
+          bCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+          bCtx.fillRect(x, y, r, r);
+        }
+
+        // Subtle ripple streaks
+        for (let y = 0; y < size; y += 8) {
+          const alpha = 0.03 + 0.02 * Math.sin(y * 0.12);
+          aCtx.strokeStyle = `rgba(186, 230, 253, ${alpha})`;
+          aCtx.lineWidth = 2;
+          aCtx.beginPath();
+          aCtx.moveTo(0, y);
+          aCtx.bezierCurveTo(size * 0.33, y + 5, size * 0.66, y - 5, size, y);
+          aCtx.stroke();
+        }
+
+        const albedoTex = new THREE.CanvasTexture(albedoCanvas);
+        albedoTex.wrapS = albedoTex.wrapT = THREE.RepeatWrapping;
+        albedoTex.repeat.set(22, 22);
+
+        const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+        bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping;
+        bumpTex.repeat.set(22, 22);
+
+        return { albedoTex, bumpTex };
+      }
+
+      function createChitinBumpTexture() {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, size, size);
+
+        // Micro-striations & cuticular pores
+        for (let i = 0; i < 600; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const len = 6 + Math.random() * 18;
+          ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(230,230,230,0.18)' : 'rgba(40,40,40,0.22)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + len, y + (Math.random() - 0.5) * 2);
+          ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(3, 8);
+        return tex;
+      }
+
+      const seabedTexSet = createSeabedTextures();
+      const chitinBumpTex = createChitinBumpTexture();
+
+      // ========================================================================
+      // 2. WEB AUDIO PROCEDURAL DEEP-SEA SOUNDSCAPE (NO EXTERNAL AUDIO FILES)
+      // ========================================================================
+      const audioEngine = {
+        ctx: null,
+        masterGain: null,
+        ambientGain: null,
+        initialized: false,
+
+        init() {
+          if (this.initialized) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = 0.0;
+          this.masterGain.connect(this.ctx.destination);
+
+          // Brown-noise style deep abyssal current rumble
+          const bufferSize = this.ctx.sampleRate * 3;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 2.4;
+          }
+
+          const noiseSource = this.ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+
+          const lowpass = this.ctx.createBiquadFilter();
+          lowpass.type = 'lowpass';
+          lowpass.frequency.value = 140;
+
+          this.ambientGain = this.ctx.createGain();
+          this.ambientGain.gain.value = 0.28;
+
+          noiseSource.connect(lowpass);
+          lowpass.connect(this.ambientGain);
+          this.ambientGain.connect(this.masterGain);
+          noiseSource.start();
+          this.initialized = true;
+        },
+
+        setEnabled(enabled) {
+          if (enabled) {
+            this.init();
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            if (this.masterGain && this.ctx) {
+              this.masterGain.gain.setTargetAtTime(0.65, this.ctx.currentTime, 0.15);
+            }
+          } else if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.12);
+          }
+        },
+
+        playStepPulse() {
+          if (!state.audioEnabled || !this.ctx || !this.masterGain) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(92, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        },
+
+        playSuctionTick() {
+          if (!state.audioEnabled || !this.ctx || !this.masterGain) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(290, now + 0.07);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        }
+      };
+
+      // ========================================================================
+      // 3. THREE.JS SCENE, RENDERER, CUSTOM GLSL CAUSTIC & FRESNEL SHADERS
+      // ========================================================================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x020813);
+      scene.fog = new THREE.FogExp2(0x030f22, 0.0145);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        240
+      );
+      camera.position.set(13, 9.5, 16);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      container.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.478;
+      controls.minDistance = 2.6;
+      controls.maxDistance = 52;
+
+      controls.addEventListener('start', () => {
+        if (state.cameraMode !== 'free') {
+          state.cameraMode = 'free';
+          document.querySelectorAll('[data-cam]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-cam') === 'free');
+          });
+        }
+      });
+
+      // Lighting Rig
+      const hemiLight = new THREE.HemisphereLight(0x256396, 0x040b16, 0.95);
+      scene.add(hemiLight);
+
+      const rovSpotlight = new THREE.SpotLight(0x7dd3fc, 3.1, 95, Math.PI * 0.3, 0.48, 1.05);
+      rovSpotlight.position.set(6, 25, 8);
+      rovSpotlight.castShadow = true;
+      rovSpotlight.shadow.mapSize.width = 2048;
+      rovSpotlight.shadow.mapSize.height = 2048;
+      rovSpotlight.shadow.camera.near = 4;
+      rovSpotlight.shadow.camera.far = 58;
+      rovSpotlight.shadow.bias = -0.0005;
+      scene.add(rovSpotlight);
+      scene.add(rovSpotlight.target);
+
+      const rimLight = new THREE.PointLight(0x38bdf8, 1.35, 32, 1.5);
+      rimLight.position.set(-10, 8, -9);
+      scene.add(rimLight);
+
+      const spiderGutLight = new THREE.PointLight(0xfbbf24, 1.75, 14, 1.7);
+      scene.add(spiderGutLight);
+
+      // Custom GLSL Caustic Light Overlay Plane Hovering Slightly Above Terrain
+      const causticUniforms = {
+        uTime: { value: 0 },
+        uCenter: { value: new THREE.Vector2(0, 0) },
+        uIntensity: { value: 0.24 }
+      };
+
+      const causticShaderMat = new THREE.ShaderMaterial({
+        uniforms: causticUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          varying vec2 vWorldXZ;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldXZ = wp.xz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec2 uCenter;
+          uniform float uIntensity;
+          varying vec2 vWorldXZ;
+
+          float causticPattern(vec2 uv, float t) {
+            vec2 p = uv * 0.42;
+            float w1 = sin(p.x * 2.3 + t * 1.1 + cos(p.y * 1.9 - t * 0.8));
+            float w2 = cos(p.y * 2.7 - t * 0.95 + sin(p.x * 2.1 + t * 0.7));
+            float v = abs(w1 + w2);
+            return pow(clamp(1.0 - v * 0.48, 0.0, 1.0), 3.0);
+          }
+
+          void main() {
+            float d = length(vWorldXZ - uCenter);
+            float falloff = exp(-d * d * 0.0045);
+            float c = causticPattern(vWorldXZ, uTime) + 0.5 * causticPattern(vWorldXZ * 1.45 + 3.7, -uTime * 0.8);
+            vec3 col = mix(vec3(0.12, 0.65, 0.95), vec3(0.55, 0.92, 1.0), clamp(c, 0.0, 1.0));
+            gl_FragColor = vec4(col, c * falloff * uIntensity);
+          }
+        `
+      });
+
+      // ========================================================================
+      // 4. SCULPTED 3D ABYSSAL TERRAIN, COLD-SEEP VENTS, CORALS & PARTICLES
+      // ========================================================================
+      const TERRAIN_SIZE = 140;
+      const TERRAIN_SEGMENTS = 144;
+
+      function getTerrainHeight(x, z) {
+        const macro = Math.sin(x * 0.075) * Math.cos(z * 0.075) * 1.25;
+        const meso = Math.sin(x * 0.19 + z * 0.14) * 0.42;
+        const ripple = Math.sin(x * 1.2 + Math.cos(z * 0.45) * 1.6) * 0.065;
+        const basin = -Math.exp(-((x - 14) * (x - 14) + (z + 12) * (z + 12)) / 130) * 1.7;
+        return macro + meso + ripple + basin;
+      }
+
+      const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+      terrainGeo.rotateX(-Math.PI / 2);
+
+      const tPos = terrainGeo.attributes.position;
+      const tColors = new Float32Array(tPos.count * 3);
+      const cDeep = new THREE.Color(0x050e1c);
+      const cMid = new THREE.Color(0x0d243d);
+      const cHigh = new THREE.Color(0x1b3f63);
+      const cTmp = new THREE.Color();
+
+      for (let i = 0; i < tPos.count; i++) {
+        const vx = tPos.getX(i);
+        const vz = tPos.getZ(i);
+        const vy = getTerrainHeight(vx, vz);
+        tPos.setY(i, vy);
+
+        const hNorm = Math.max(0, Math.min(1, (vy + 1.7) / 3.4));
+        if (hNorm < 0.5) cTmp.lerpColors(cDeep, cMid, hNorm * 2);
+        else cTmp.lerpColors(cMid, cHigh, (hNorm - 0.5) * 2);
+
+        tColors[i * 3] = cTmp.r;
+        tColors[i * 3 + 1] = cTmp.g;
+        tColors[i * 3 + 2] = cTmp.b;
+      }
+      terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+      terrainGeo.computeVertexNormals();
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        map: seabedTexSet.albedoTex,
+        bumpMap: seabedTexSet.bumpTex,
+        bumpScale: 0.08,
+        vertexColors: true,
+        roughness: 0.9,
+        metalness: 0.08
+      });
+
+      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      terrainMesh.name = 'seafloor';
+      scene.add(terrainMesh);
+
+      // Caustic Projection Mesh slightly above terrain
+      const causticGeo = new THREE.PlaneGeometry(90, 90, 64, 64);
+      causticGeo.rotateX(-Math.PI / 2);
+      const cAttr = causticGeo.attributes.position;
+      for (let i = 0; i < cAttr.count; i++) {
+        cAttr.setY(i, getTerrainHeight(cAttr.getX(i), cAttr.getZ(i)) + 0.04);
+      }
+      causticGeo.computeVertexNormals();
+      const causticMesh = new THREE.Mesh(causticGeo, causticShaderMat);
+      scene.add(causticMesh);
+
+      // Glacial Dropstones & Cold-Water Corals
+      const envGroup = new THREE.Group();
+      scene.add(envGroup);
+
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0x162d47,
+        bumpMap: seabedTexSet.bumpTex,
+        bumpScale: 0.06,
+        roughness: 0.86,
+        metalness: 0.15
+      });
+
+      for (let i = 0; i < 46; i++) {
+        const ang = (i / 46) * Math.PI * 2 + (i % 7) * 0.35;
+        const rad = 7 + ((i * 17.7) % 44);
+        const rx = Math.cos(ang) * rad;
+        const rz = Math.sin(ang) * rad;
+        const ry = getTerrainHeight(rx, rz);
+
+        const geo = new THREE.DodecahedronGeometry(0.42 + (i % 4) * 0.26, 1);
+        const p = geo.attributes.position;
+        for (let k = 0; k < p.count; k++) {
+          const j = 0.82 + Math.sin(k * 2.9 + i) * 0.2;
+          p.setXYZ(k, p.getX(k) * j, p.getY(k) * j * 0.65, p.getZ(k) * j);
+        }
+        geo.computeVertexNormals();
+        const boulder = new THREE.Mesh(geo, rockMat);
+        boulder.position.set(rx, ry + 0.08, rz);
+        boulder.rotation.set(i * 0.4, i * 1.2, 0);
+        boulder.castShadow = true;
+        boulder.receiveShadow = true;
+        envGroup.add(boulder);
+
+        // Cold-water branching coral on select boulders
+        if (i % 5 === 0) {
+          const coralMat = new THREE.MeshStandardMaterial({
+            color: i % 10 === 0 ? 0x38bdf8 : 0xf472b6,
+            emissive: i % 10 === 0 ? 0x0369a1 : 0x831843,
+            emissiveIntensity: 0.35,
+            roughness: 0.6
+          });
+          for (let b = 0; b < 4; b++) {
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.08, 0.75, 8), coralMat);
+            branch.position.set(rx + (b - 1.5) * 0.14, ry + 0.45, rz + Math.cos(b) * 0.12);
+            branch.rotation.z = (b - 1.5) * 0.28;
+            envGroup.add(branch);
+          }
+        }
+      }
+
+      // Cold-Seep / Hydrothermal Mineral Vents with Rising Plumes
+      const ventPositions = [
+        [-13, -11],
+        [15, 12],
+        [-16, 14]
+      ];
+      const ventPlumes = [];
+      const ventMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9, metalness: 0.2 });
+      const plumeMat = new THREE.PointsMaterial({
+        color: 0x67e8f9,
+        size: 0.22,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false
+      });
+
+      ventPositions.forEach(([vx, vz], vIdx) => {
+        const vy = getTerrainHeight(vx, vz);
+        const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.95, 1.6, 14), ventMat);
+        chimney.position.set(vx, vy + 0.7, vz);
+        chimney.castShadow = true;
+        envGroup.add(chimney);
+
+        const count = 45;
+        const pGeo = new THREE.BufferGeometry();
+        const pArr = new Float32Array(count * 3);
+        for (let k = 0; k < count; k++) {
+          pArr[k * 3] = vx + (Math.random() - 0.5) * 0.7;
+          pArr[k * 3 + 1] = vy + 1.4 + Math.random() * 6;
+          pArr[k * 3 + 2] = vz + (Math.random() - 0.5) * 0.7;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+        const pts = new THREE.Points(pGeo, plumeMat);
+        envGroup.add(pts);
+        ventPlumes.push({ geo: pGeo, baseX: vx, baseY: vy + 1.4, baseZ: vz, phase: vIdx * 1.7 });
+      });
+
+      // 3D Marine Snow & Detritus
+      const SNOW_COUNT = 700;
+      const snowGeo = new THREE.BufferGeometry();
+      const snowPos = new Float32Array(SNOW_COUNT * 3);
+      const snowVel = new Float32Array(SNOW_COUNT);
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        snowPos[i * 3] = (Math.random() - 0.5) * 80;
+        snowPos[i * 3 + 1] = Math.random() * 24;
+        snowPos[i * 3 + 2] = (Math.random() - 0.5) * 80;
+        snowVel[i] = 0.16 + Math.random() * 0.42;
+      }
+      snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+      const marineSnow = new THREE.Points(
+        snowGeo,
+        new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.14, transparent: true, opacity: 0.65, depthWrite: false })
+      );
+      scene.add(marineSnow);
+
+      // Leg-Plant Sediment Puff Particle Pool
+      const PUFF_COUNT = 90;
+      const puffGeo = new THREE.BufferGeometry();
+      const puffPos = new Float32Array(PUFF_COUNT * 3);
+      const puffData = Array.from({ length: PUFF_COUNT }, () => ({
+        active: false,
+        age: 0,
+        maxAge: 0.7,
+        vel: new THREE.Vector3()
+      }));
+      puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
+      const puffPoints = new THREE.Points(
+        puffGeo,
+        new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.2, transparent: true, opacity: 0.7, depthWrite: false })
+      );
+      scene.add(puffPoints);
+      let puffCursor = 0;
+
+      function spawnSedimentPuff(worldPt) {
+        for (let k = 0; k < 5; k++) {
+          const item = puffData[puffCursor];
+          const idx = puffCursor * 3;
+          puffPos[idx] = worldPt.x + (Math.random() - 0.5) * 0.25;
+          puffPos[idx + 1] = worldPt.y + 0.08;
+          puffPos[idx + 2] = worldPt.z + (Math.random() - 0.5) * 0.25;
+          item.active = true;
+          item.age = 0;
+          item.maxAge = 0.55 + Math.random() * 0.35;
+          item.vel.set((Math.random() - 0.5) * 1.1, 0.5 + Math.random() * 0.9, (Math.random() - 0.5) * 1.1);
+          puffCursor = (puffCursor + 1) % PUFF_COUNT;
+        }
+        puffGeo.attributes.position.needsUpdate = true;
+      }
+
+      // ========================================================================
+      // 5. CHITIN EXOSKELETON, X-RAY DIVERTICULA, HEMOLYMPH & O2 DIFFUSION
+      // ========================================================================
+      const chitinMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe8d7ab,
+        bumpMap: chitinBumpTex,
+        bumpScale: 0.025,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.24,
+        roughness: 0.28,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.30,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+
+      const jointMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.5,
+        roughness: 0.32,
+        transparent: true,
+        opacity: 0.72
+      });
+
+      const diverticulaMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.25,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.95
+      });
+
+      const bolusMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.96
+      });
+
+      const hemolymphMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.85
+      });
+
+      const proboscisCanalMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        emissive: 0xe11d48,
+        emissiveIntensity: 1.15,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.92
+      });
+
+      function syncChitinAppearance() {
+        if (state.xrayMode) {
+          chitinMat.opacity = state.xrayOpacity;
+          chitinMat.depthWrite = state.xrayOpacity > 0.65;
+          chitinMat.emissive.setHex(0x0ea5e9);
+          chitinMat.emissiveIntensity = 0.25;
+          diverticulaMat.visible = true;
+          bolusMat.visible = true;
+          hemolymphMat.visible = true;
+          jointMat.opacity = 0.75;
+        } else {
+          chitinMat.opacity = 0.97;
+          chitinMat.depthWrite = true;
+          chitinMat.emissive.setHex(0x3a2c14);
+          chitinMat.emissiveIntensity = 0.14;
+          diverticulaMat.visible = false;
+          bolusMat.visible = false;
+          hemolymphMat.visible = false;
+          jointMat.opacity = 0.38;
+        }
+      }
+
+      // Build Giant Sea Spider Body
+      const spiderRoot = new THREE.Group();
+      scene.add(spiderRoot);
+
+      const somiteZ = [1.05, 0.35, -0.35, -1.05];
+      somiteZ.forEach((sz) => {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.66, 16).rotateX(Math.PI / 2), chitinMat);
+        seg.position.set(0, 0, sz);
+        seg.castShadow = true;
+        spiderRoot.add(seg);
+
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.024, 10, 20), jointMat);
+        ring.position.set(0, 0, sz + 0.32);
+        spiderRoot.add(ring);
+
+        [-1, 1].forEach((side) => {
+          const lat = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.42, 12).rotateZ(Math.PI / 2), chitinMat);
+          lat.position.set(side * 0.34, 0, sz);
+          spiderRoot.add(lat);
+        });
+      });
+
+      // Central Midgut Tube
+      const midgutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.55, 14).rotateX(Math.PI / 2), diverticulaMat);
+      midgutMesh.position.set(0, 0, 0.05);
+      spiderRoot.add(midgutMesh);
+
+      // Dorsal 4-Eyed Ocular Tubercle
+      const tubercle = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.26, 12), chitinMat);
+      tubercle.position.set(0, 0.27, 1.12);
+      spiderRoot.add(tubercle);
+
+      const ocellusMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      [
+        [-0.06, 0.31, 1.18],
+        [0.06, 0.31, 1.18],
+        [-0.06, 0.31, 1.06],
+        [0.06, 0.31, 1.06]
+      ].forEach(([ox, oy, oz]) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), ocellusMat);
+        eye.position.set(ox, oy, oz);
+        spiderRoot.add(eye);
+      });
+
+      // Vestigial Abdomen
+      const abdomen = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.11, 0.44, 10).rotateX(-Math.PI * 0.38), chitinMat);
+      abdomen.position.set(0, 0.08, -1.48);
+      spiderRoot.add(abdomen);
+
+      // Sensory Palps & Ventral Ovigers
+      const palps = [];
+      [-1, 1].forEach((side) => {
+        const palpPivot = new THREE.Group();
+        palpPivot.position.set(side * 0.22, -0.04, 1.32);
+        const palpMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.044, 1.05, 10).rotateX(Math.PI * 0.46).translate(0, 0, 0.5), chitinMat);
+        palpPivot.add(palpMesh);
+        spiderRoot.add(palpPivot);
+        palps.push({ pivot: palpPivot, side });
+
+        const oviger = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.024, 8, 18, Math.PI * 1.3).rotateY(Math.PI / 2), chitinMat);
+        oviger.position.set(side * 0.16, -0.27, 1.15);
+        spiderRoot.add(oviger);
+      });
+
+      // Articulated Tubular Proboscis with Tri-Radiate Mouth Tip & Peristaltic Rings
+      const probPivot = new THREE.Group();
+      probPivot.position.set(0, -0.04, 1.38);
+      spiderRoot.add(probPivot);
+
+      const probOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 1.48, 16).rotateX(Math.PI / 2).translate(0, 0, 0.74), chitinMat);
+      probOuter.castShadow = true;
+      probPivot.add(probOuter);
+
+      const probCanal = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.072, 1.44, 12).rotateX(Math.PI / 2).translate(0, 0, 0.72), proboscisCanalMat);
+      probPivot.add(probCanal);
+
+      // Three-way mouthpart lobes at tip
+      for (let m = 0; m < 3; m++) {
+        const ang = (m / 3) * Math.PI * 2;
+        const lobe = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.14, 8).rotateX(Math.PI / 2), proboscisCanalMat);
+        lobe.position.set(Math.cos(ang) * 0.06, Math.sin(ang) * 0.06, 1.5);
+        probPivot.add(lobe);
+      }
+
+      // Peristaltic pumping rings & fluid extraction droplets
+      const peristalsisRings = [];
+      for (let r = 0; r < 3; r++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.018, 8, 18), bolusMat);
+        probPivot.add(ring);
+        peristalsisRings.push(ring);
+      }
+
+      const suctionDroplets = [];
+      for (let d = 0; d < 6; d++) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), bolusMat);
+        drop.visible = false;
+        probPivot.add(drop);
+        suctionDroplets.push(drop);
+      }
+
+      // ========================================================================
+      // 6. EIGHT MULTI-JOINTED LEGS (FEMUR + TIBIA/TARSUS) WITH 3D IK & ORGANS
+      // ========================================================================
+      const legs = [];
+      const PAIR_SPREAD_Z = [1.45, 0.52, -0.52, -1.45];
+      const PAIR_SPREAD_X = [3.15, 3.7, 3.7, 3.2];
+      const L1 = 2.68;
+      const L2 = 3.18;
+
+      function buildSegment(rTop, rBot, isUpper) {
+        const group = new THREE.Group();
+        const outer = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 1, 14).translate(0, 0.5, 0), chitinMat);
+        outer.castShadow = true;
+        group.add(outer);
+
+        // Internal Digestive Diverticula Tube
+        const gutR = isUpper ? 0.045 : 0.03;
+        const gut = new THREE.Mesh(new THREE.CylinderGeometry(gutR * 0.85, gutR, 0.96, 10).translate(0, 0.48, 0), diverticulaMat);
+        group.add(gut);
+
+        // Joint articulation sphere
+        const jointSphere = new THREE.Mesh(new THREE.SphereGeometry(rBot * 1.15, 12, 12), jointMat);
+        group.add(jointSphere);
+
+        return { group };
+      }
+
+      for (let pair = 0; pair < 4; pair++) {
+        [-1, 1].forEach((side) => {
+          const hipLocal = new THREE.Vector3(side * 0.54, 0, somiteZ[pair]);
+          const upper = buildSegment(0.088, 0.115, true);
+          const lower = buildSegment(0.042, 0.085, false);
+
+          // Mid-leg trochanter/patella joint collar
+          const midCollar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 16), jointMat);
+          scene.add(midCollar);
+
+          // Terminal Tarsal Claw
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.28, 8).rotateX(Math.PI), jointMat);
+          scene.add(claw);
+
+          scene.add(upper.group);
+          scene.add(lower.group);
+
+          // Nutrient Boluses & Hemolymph Pulses along each leg
+          const boluses = [];
+          for (let b = 0; b < 3; b++) {
+            const bm = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), bolusMat);
+            scene.add(bm);
+            boluses.push(bm);
+          }
+
+          const hemoPulses = [];
+          for (let h = 0; h < 2; h++) {
+            const hm = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), hemolymphMat);
+            scene.add(hm);
+            hemoPulses.push(hm);
+          }
+
+          const fx = side * PAIR_SPREAD_X[pair];
+          const fz = PAIR_SPREAD_Z[pair];
+          const fy = getTerrainHeight(fx, fz);
+
+          legs.push({
+            pair,
+            side,
+            hipLocal,
+            upper,
+            lower,
+            midCollar,
+            claw,
+            boluses,
+            hemoPulses,
+            footPos: new THREE.Vector3(fx, fy, fz),
+            stepStart: new THREE.Vector3(fx, fy, fz),
+            stepTarget: new THREE.Vector3(fx, fy, fz),
+            stepProgress: 1.0,
+            kneePos: new THREE.Vector3()
+          });
+        });
+      }
+
+      const UP_VEC = new THREE.Vector3(0, 1, 0);
+      const tmpDir = new THREE.Vector3();
+      const tmpQuat = new THREE.Quaternion();
+
+      function orientLimb(segObj, a, b, scale) {
+        tmpDir.subVectors(b, a);
+        const len = Math.max(0.05, tmpDir.length());
+        tmpDir.normalize();
+        tmpQuat.setFromUnitVectors(UP_VEC, tmpDir);
+        segObj.group.position.copy(a);
+        segObj.group.quaternion.copy(tmpQuat);
+        segObj.group.scale.set(scale, len, scale);
+      }
+
+      function solve3DIK(hipW, footW, side, scale) {
+        const sL1 = L1 * scale;
+        const sL2 = L2 * scale;
+        const diff = new THREE.Vector3().subVectors(footW, hipW);
+        const dist = Math.max(Math.abs(sL1 - sL2) + 0.15, Math.min((sL1 + sL2) * 0.985, diff.length()));
+        const fwd = diff.clone().normalize();
+        const pole = new THREE.Vector3(side * 0.35, 1.0, 0).normalize();
+        const right = new THREE.Vector3().crossVectors(fwd, pole).normalize();
+        const upBend = new THREE.Vector3().crossVectors(right, fwd).normalize();
+
+        const cosA = (sL1 * sL1 + dist * dist - sL2 * sL2) / (2 * sL1 * dist);
+        const alpha = Math.acos(Math.max(-1, Math.min(1, cosA)));
+
+        return hipW
+          .clone()
+          .addScaledVector(fwd, Math.cos(alpha) * sL1)
+          .addScaledVector(upBend, Math.sin(alpha) * sL1);
+      }
+
+      // Cuticular O2 Diffusion Particles Around Walking Legs
+      const O2_COUNT = 170;
+      const o2Geo = new THREE.BufferGeometry();
+      const o2Pos = new Float32Array(O2_COUNT * 3);
+      const o2Items = Array.from({ length: O2_COUNT }, () => ({
+        legIdx: Math.floor(Math.random() * 8),
+        t: Math.random(),
+        p: Math.random(),
+        offset: new THREE.Vector3((Math.random() - 0.5) * 0.95, (Math.random() - 0.5) * 0.95, (Math.random() - 0.5) * 0.95)
+      }));
+      o2Geo.setAttribute('position', new THREE.BufferAttribute(o2Pos, 3));
+      const o2Points = new THREE.Points(
+        o2Geo,
+        new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false })
+      );
+      scene.add(o2Points);
+
+      // ========================================================================
+      // 7. 3D BENTHIC PREY SPECIES (ANEMONES, SEA STARS, GLASS SPONGES, WORMS)
+      // ========================================================================
+      const preyList = [];
+      const PREY_TYPES = ['anemone', 'starfish', 'sponge', 'worm'];
+
+      function spawnPrey(x, z, forcedType) {
+        const type = forcedType || PREY_TYPES[Math.floor(Math.random() * PREY_TYPES.length)];
+        const y = getTerrainHeight(x, z);
+        const group = new THREE.Group();
+        group.position.set(x, y, z);
+
+        const styles = {
+          anemone: { color: 0xec4899, emissive: 0x831843, label: 'Deep-Sea Anemone' },
+          starfish: { color: 0xf97316, emissive: 0x7c2d12, label: 'Antarctic Sea Star' },
+          sponge: { color: 0xeab308, emissive: 0x713f12, label: 'Hexactinellid Glass Sponge' },
+          worm: { color: 0xa855f7, emissive: 0x581c87, label: 'Benthic Polychaete Plume' }
+        };
+        const st = styles[type];
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: st.color,
+          emissive: st.emissive,
+          emissiveIntensity: 0.45,
+          roughness: 0.55,
+          transparent: true,
+          opacity: 0.96
+        });
+
+        const parts = [];
+
+        if (type === 'anemone') {
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.6, 0.62, 16), mat);
+          stalk.position.y = 0.31;
+          stalk.castShadow = true;
+          group.add(stalk);
+
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            const r = i % 2 === 0 ? 0.36 : 0.2;
+            const tent = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.72, 8).translate(0, 0.36, 0), mat);
+            tent.position.set(Math.cos(a) * r, 0.58, Math.sin(a) * r);
+            tent.rotation.z = -Math.cos(a) * 0.4;
+            tent.rotation.x = Math.sin(a) * 0.4;
+            group.add(tent);
+            parts.push({ mesh: tent, rx: tent.rotation.x, rz: tent.rotation.z, ph: i * 0.55 });
+          }
+        } else if (type === 'starfish') {
+          const disc = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), mat);
+          disc.scale.set(1.2, 0.45, 1.2);
+          disc.position.y = 0.16;
+          disc.castShadow = true;
+          group.add(disc);
+          for (let k = 0; k < 5; k++) {
+            const ang = (k / 5) * Math.PI * 2;
+            const arm = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.12, 10).rotateZ(-Math.PI / 2).translate(0.54, 0.14, 0), mat);
+            arm.rotation.y = ang;
+            arm.castShadow = true;
+            group.add(arm);
+          }
+        } else if (type === 'sponge') {
+          const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.35, 1.2, 18, 1, true), mat);
+          vase.position.y = 0.6;
+          vase.castShadow = true;
+          group.add(vase);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.065, 10, 20).rotateX(Math.PI / 2), mat);
+          rim.position.y = 1.18;
+          group.add(rim);
+        } else {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.75, 12), mat);
+          tube.position.y = 0.37;
+          tube.castShadow = true;
+          group.add(tube);
+          for (let p = 0; p < 10; p++) {
+            const a = (p / 10) * Math.PI * 2;
+            const plume = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.55, 7).translate(0, 0.27, 0), mat);
+            plume.position.set(Math.cos(a) * 0.12, 0.72, Math.sin(a) * 0.12);
+            plume.rotation.z = -Math.cos(a) * 0.38;
+            plume.rotation.x = Math.sin(a) * 0.38;
+            group.add(plume);
+            parts.push({ mesh: plume, rx: plume.rotation.x, rz: plume.rotation.z, ph: p * 0.7 });
+          }
+        }
+
+        const hitSphere = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), new THREE.MeshBasicMaterial({ visible: false }));
+        hitSphere.position.y = 0.55;
+        group.add(hitSphere);
+        scene.add(group);
+
+        const entity = {
+          type,
+          label: st.label,
+          group,
+          hitSphere,
+          mat,
+          parts,
+          fluid: 1.0,
+          drained: false,
+          huskAge: 0
+        };
+        hitSphere.userData.prey = entity;
+        preyList.push(entity);
+        return entity;
+      }
+
+      function populateInitialPrey() {
+        while (preyList.length > 0) {
+          const item = preyList.pop();
+          scene.remove(item.group);
+        }
+        [
+          [5.5, 4.5, 'anemone'],
+          [-6.2, 3.8, 'starfish'],
+          [4.8, -6.5, 'sponge'],
+          [-5.4, -5.8, 'worm'],
+          [10.2, -1.5, 'anemone']
+        ].forEach(([px, pz, pt]) => spawnPrey(px, pz, pt));
+      }
+      populateInitialPrey();
+
+      // ========================================================================
+      // 8. LOCOMOTION, RAYCASTING, PROBOSCIS SUCTION & CAMERA PRESETS
+      // ========================================================================
+      const spider = {
+        pos: new THREE.Vector3(0, getTerrainHeight(0, 0) + 2.25, 0),
+        vel: new THREE.Vector3(),
+        yaw: 0,
+        targetXZ: new THREE.Vector2(4.5, 3.5),
+        preyTarget: null,
+        probExt: 0,
+        suctionTimer: 0
+      };
+
+      function nearestPrey(maxDist = Infinity) {
+        let best = null;
+        let bestD = maxDist;
+        for (const p of preyList) {
+          if (p.drained) continue;
+          const d = Math.hypot(p.group.position.x - spider.pos.x, p.group.position.z - spider.pos.z);
+          if (d < bestD) {
+            bestD = d;
+            best = p;
+          }
+        }
+        return best;
+      }
+
+      function triggerFeedAction() {
+        const target = nearestPrey(Infinity);
+        if (!target) {
+          const ang = Math.random() * Math.PI * 2;
+          const created = spawnPrey(spider.pos.x + Math.cos(ang) * 5.5, spider.pos.z + Math.sin(ang) * 5.5);
+          spider.preyTarget = created;
+          spider.targetXZ.set(created.group.position.x, created.group.position.z);
+          showToast(`Spawned ${created.label} & extending proboscis...`);
+          return;
+        }
+        spider.preyTarget = target;
+        spider.targetXZ.set(target.group.position.x, target.group.position.z);
+        showToast(`Approaching ${target.label} for proboscis suction feeding`);
+      }
+
+      function resetSimulation() {
+        spider.pos.set(0, getTerrainHeight(0, 0) + 2.25, 0);
+        spider.vel.set(0, 0, 0);
+        spider.yaw = 0;
+        spider.preyTarget = null;
+        spider.probExt = 0;
+        state.nutrients = 72;
+        state.oxygen = 94;
+        state.preyDrained = 0;
+        state.autoPatrol = true;
+        btnPatrol.classList.toggle('active-cyan', true);
+        btnPatrol.innerHTML = '<span>🧭</span> Auto-Patrol: ON';
+        populateInitialPrey();
+        legs.forEach((leg) => {
+          const fx = leg.side * PAIR_SPREAD_X[leg.pair];
+          const fz = PAIR_SPREAD_Z[leg.pair];
+          leg.footPos.set(fx, getTerrainHeight(fx, fz), fz);
+          leg.stepProgress = 1.0;
+        });
+        showToast('Simulation reset to baseline Antarctic abyssal state');
+      }
+
+      // Pointer Raycasting on 3D Prey & Seabed
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      let downXY = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        downXY = { x: e.clientX, y: e.clientY };
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (Math.hypot(e.clientX - downXY.x, e.clientY - downXY.y) > 6) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const activeHits = preyList.filter((p) => !p.drained).map((p) => p.hitSphere);
+        const preyMatch = raycaster.intersectObjects(activeHits, false);
+        if (preyMatch.length > 0) {
+          const picked = preyMatch[0].object.userData.prey;
+          state.autoPatrol = false;
+          btnPatrol.classList.remove('active-cyan');
+          btnPatrol.innerHTML = '<span>🧭</span> Auto-Patrol: OFF';
+          spider.preyTarget = picked;
+          spider.targetXZ.set(picked.group.position.x, picked.group.position.z);
+          showToast(`Selected ${picked.label} — moving into proboscis range`);
+          return;
+        }
+
+        const floorMatch = raycaster.intersectObject(terrainMesh, false);
+        if (floorMatch.length > 0) {
+          const pt = floorMatch[0].point;
+          const cx = Math.max(-45, Math.min(45, pt.x));
+          const cz = Math.max(-45, Math.min(45, pt.z));
+          state.autoPatrol = false;
+          btnPatrol.classList.remove('active-cyan');
+          btnPatrol.innerHTML = '<span>🧭</span> Auto-Patrol: OFF';
+          spider.preyTarget = null;
+          spider.targetXZ.set(cx, cz);
+        }
+      });
+
+      // Keyboard Hotkeys
+      function setCameraPreset(mode) {
+        state.cameraMode = mode;
+        document.querySelectorAll('[data-cam]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-cam') === mode);
+        });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        state.keys[k] = true;
+        if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+          state.autoPatrol = false;
+          btnPatrol.classList.remove('active-cyan');
+          btnPatrol.innerHTML = '<span>🧭</span> Auto-Patrol: OFF';
+          spider.preyTarget = null;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerFeedAction();
+        } else if (k === 'x') {
+          btnXray.click();
+        } else if (k === 'p') {
+          btnPatrol.click();
+        } else if (k === 'r') {
+          resetSimulation();
+        } else if (k === '1') setCameraPreset('chase');
+        else if (k === '2') setCameraPreset('leg');
+        else if (k === '3') setCameraPreset('macro');
+        else if (k === '4') setCameraPreset('sonar');
+        else if (k === '5') setCameraPreset('free');
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.keys[e.key.toLowerCase()] = false;
+      });
+
+      // UI Button & Slider Bindings
+      btnXray.addEventListener('click', () => {
+        state.xrayMode = !state.xrayMode;
+        syncChitinAppearance();
+        btnXray.innerHTML = state.xrayMode ? '<span>🔬</span> X-Ray: ON' : '<span>🔬</span> X-Ray: OFF';
+        btnXray.classList.toggle('active-cyan', state.xrayMode);
+      });
+
+      btnPatrol.addEventListener('click', () => {
+        state.autoPatrol = !state.autoPatrol;
+        btnPatrol.innerHTML = state.autoPatrol ? '<span>🧭</span> Auto-Patrol: ON' : '<span>🧭</span> Auto-Patrol: OFF';
+        btnPatrol.classList.toggle('active-cyan', state.autoPatrol);
+      });
+
+      btnHunt.addEventListener('click', triggerFeedAction);
+
+      btnSpawn.addEventListener('click', () => {
+        if (preyList.filter((p) => !p.drained).length >= 12) {
+          showToast('Benthic community already has 12 active prey organisms');
+          return;
+        }
+        const a = Math.random() * Math.PI * 2;
+        const r = 4 + Math.random() * 14;
+        const p = spawnPrey(
+          Math.max(-42, Math.min(42, spider.pos.x + Math.cos(a) * r)),
+          Math.max(-42, Math.min(42, spider.pos.z + Math.sin(a) * r))
+        );
+        showToast(`Spawned ${p.label} on seabed`);
+      });
+
+      btnAudio.addEventListener('click', () => {
+        state.audioEnabled = !state.audioEnabled;
+        audioEngine.setEnabled(state.audioEnabled);
+        btnAudio.innerHTML = state.audioEnabled ? '<span>🔊</span> Audio: ON' : '<span>🔇</span> Audio: OFF';
+        btnAudio.classList.toggle('active-cyan', state.audioEnabled);
+        showToast(state.audioEnabled ? 'Procedural deep-sea Web Audio enabled' : 'Audio muted');
+      });
+
+      btnReset.addEventListener('click', resetSimulation);
+
+      btnHud.addEventListener('click', () => {
+        state.panelsOpen = !state.panelsOpen;
+        leftDrawer.classList.toggle('collapsed', !state.panelsOpen);
+        eduCard.classList.toggle('collapsed', !state.panelsOpen);
+      });
+
+      document.querySelectorAll('[data-cam]').forEach((b) => {
+        b.addEventListener('click', () => setCameraPreset(b.getAttribute('data-cam')));
+      });
+
+      document.querySelectorAll('.edu-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.edu-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          const key = tab.getAttribute('data-topic');
+          if (EDU_TOPICS[key]) {
+            eduTitle.textContent = EDU_TOPICS[key].title;
+            eduBody.textContent = EDU_TOPICS[key].body;
+            eduStat.textContent = EDU_TOPICS[key].stat;
+          }
+        });
+      });
+
+      depthSlider.addEventListener('input', () => {
+        const d = Number(depthSlider.value);
+        state.depthMeters = d;
+        const norm = (d - 200) / (3500 - 200);
+        state.gigantismScale = 0.78 + norm * 0.68;
+        const spanCm = (32 + norm * 38).toFixed(1);
+        const tempC = (-0.5 - norm * 1.4).toFixed(1);
+        const o2Mol = Math.round(310 + norm * 78);
+
+        sliderDepthLabel.textContent = `${d.toLocaleString()} m`;
+        o2SolubilityLabel.textContent = `O₂: ${o2Mol} µmol/kg`;
+        valDepthTemp.textContent = `${d.toLocaleString()} m · ${tempC}°C`;
+        valSpanPrey.textContent = `${spanCm} cm · ${state.preyDrained}`;
+        spiderRoot.scale.setScalar(state.gigantismScale);
+        scene.fog.density = 0.012 + norm * 0.008;
+      });
+      spiderRoot.scale.setScalar(state.gigantismScale);
+
+      xrayOpacitySlider.addEventListener('input', () => {
+        const pct = Number(xrayOpacitySlider.value);
+        state.xrayOpacity = pct / 100;
+        sliderXrayLabel.textContent = `${pct}%`;
+        syncChitinAppearance();
+      });
+
+      speedSlider.addEventListener('input', () => {
+        state.simSpeed = Number(speedSlider.value);
+        sliderSpeedLabel.textContent = `${state.simSpeed.toFixed(2)}x`;
+      });
+
+      btnDownload.addEventListener('click', () => {
+        try {
+          const clone = document.documentElement.cloneNode(true);
+          const cc = clone.querySelector('#canvas-container');
+          if (cc) cc.innerHTML = '';
+          const htmlStr = '<!doctype html>\n' + clone.outerHTML;
+          const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Exported standalone 3D index.html for GitHub Pages!');
+        } catch (err) {
+          showToast('Download blocked in embedded preview — copy editor code directly');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ========================================================================
+      // 9. MAIN 3D SIMULATION LOOP
+      // ========================================================================
+      let lastTime = performance.now();
+
+      function stepSimulation(rawDt) {
+        const dt = Math.min(0.05, rawDt) * state.simSpeed;
+        state.elapsed += dt;
+        const t = state.elapsed;
+        causticUniforms.uTime.value = t * 0.85;
+        causticUniforms.uCenter.value.set(spider.pos.x, spider.pos.z);
+
+        // 1. Marine Snow & Cold-Seep Vent Plumes
+        const sArr = snowGeo.attributes.position;
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          let sy = sArr.getY(i) - snowVel[i] * dt;
+          let sx = sArr.getX(i) + (0.28 + Math.sin(t * 0.35 + i) * 0.16) * dt;
+          if (sy < -1.5) sy = 22;
+          sArr.setY(i, sy);
+          sArr.setX(i, sx);
+        }
+        sArr.needsUpdate = true;
+
+        ventPlumes.forEach((vp) => {
+          const arr = vp.geo.attributes.position;
+          for (let k = 0; k < arr.count; k++) {
+            let py = arr.getY(k) + (0.75 + (k % 5) * 0.14) * dt;
+            let px = arr.getX(k) + Math.sin(t * 1.4 + k + vp.phase) * 0.25 * dt;
+            if (py > vp.baseY + 7.5) {
+              py = vp.baseY;
+              px = vp.baseX + (Math.random() - 0.5) * 0.65;
+            }
+            arr.setY(k, py);
+            arr.setX(k, px);
+          }
+          arr.needsUpdate = true;
+        });
+
+        // Sediment Puff Particles
+        let puffDirty = false;
+        for (let i = 0; i < PUFF_COUNT; i++) {
+          const pf = puffData[i];
+          if (!pf.active) continue;
+          puffDirty = true;
+          pf.age += dt;
+          if (pf.age >= pf.maxAge) {
+            pf.active = false;
+            puffPos[i * 3 + 1] = -999;
+          } else {
+            puffPos[i * 3] += pf.vel.x * dt;
+            puffPos[i * 3 + 1] += pf.vel.y * dt;
+            puffPos[i * 3 + 2] += pf.vel.z * dt;
+            pf.vel.multiplyScalar(Math.pow(0.25, dt));
+          }
+        }
+        if (puffDirty) puffGeo.attributes.position.needsUpdate = true;
+
+        // 2. Benthic Prey Motion & Husk Decay
+        for (let i = preyList.length - 1; i >= 0; i--) {
+          const p = preyList[i];
+          if (!p.drained) {
+            p.parts.forEach((pt) => {
+              pt.mesh.rotation.x = pt.rx + Math.sin(t * 1.6 + pt.ph) * 0.13 * p.fluid;
+              pt.mesh.rotation.z = pt.rz + Math.cos(t * 1.4 + pt.ph) * 0.13 * p.fluid;
+            });
+            const hScale = 0.52 + p.fluid * 0.48;
+            p.group.scale.set(1, hScale, 1);
+          } else {
+            p.huskAge += dt;
+            if (p.huskAge > 24) {
+              scene.remove(p.group);
+              preyList.splice(i, 1);
+              if (preyList.filter((x) => !x.drained).length < 4) {
+                const a = Math.random() * Math.PI * 2;
+                spawnPrey(Math.cos(a) * 9, Math.sin(a) * 9);
+              }
+            }
+          }
+        }
+
+        // 3. Locomotion & Steering
+        const fwd = new THREE.Vector3(Math.sin(spider.yaw), 0, Math.cos(spider.yaw));
+        let manual = false;
+
+        if (state.keys['w'] || state.keys['arrowup']) {
+          spider.vel.addScaledVector(fwd, 5.8 * dt);
+          manual = true;
+        }
+        if (state.keys['s'] || state.keys['arrowdown']) {
+          spider.vel.addScaledVector(fwd, -3.6 * dt);
+          manual = true;
+        }
+        if (state.keys['a'] || state.keys['arrowleft']) {
+          spider.yaw += 1.75 * dt;
+          manual = true;
+        }
+        if (state.keys['d'] || state.keys['arrowright']) {
+          spider.yaw -= 1.75 * dt;
+          manual = true;
+        }
+
+        if (state.autoPatrol && !manual) {
+          if (!spider.preyTarget || spider.preyTarget.drained) {
+            const cand = nearestPrey(state.nutrients < 88 ? 24 : 11);
+            if (cand) spider.preyTarget = cand;
+          }
+          if (spider.preyTarget && !spider.preyTarget.drained) {
+            spider.targetXZ.set(spider.preyTarget.group.position.x, spider.preyTarget.group.position.z);
+          } else if (Math.hypot(spider.targetXZ.x - spider.pos.x, spider.targetXZ.y - spider.pos.z) < 1.2) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 5 + Math.random() * 14;
+            spider.targetXZ.set(Math.cos(a) * r, Math.sin(a) * r);
+          }
+        }
+
+        const dx = spider.targetXZ.x - spider.pos.x;
+        const dz = spider.targetXZ.y - spider.pos.z;
+        const horizDist = Math.hypot(dx, dz);
+        const inFeedingRange = spider.preyTarget && !spider.preyTarget.drained && horizDist < 2.25;
+
+        if (!manual && !inFeedingRange && horizDist > 0.35) {
+          const desiredYaw = Math.atan2(dx, dz);
+          let diffYaw = desiredYaw - spider.yaw;
+          while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+          while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+          spider.yaw += diffYaw * Math.min(1, dt * 3.4);
+          const dir = new THREE.Vector3(Math.sin(spider.yaw), 0, Math.cos(spider.yaw));
+          spider.vel.addScaledVector(dir, 4.4 * dt);
+        }
+
+        spider.vel.multiplyScalar(Math.pow(0.14, dt));
+        spider.pos.addScaledVector(spider.vel, dt);
+        spider.pos.x = Math.max(-45, Math.min(45, spider.pos.x));
+        spider.pos.z = Math.max(-45, Math.min(45, spider.pos.z));
+
+        const groundY = getTerrainHeight(spider.pos.x, spider.pos.z);
+        const standH = (inFeedingRange ? 1.66 : 2.25) * state.gigantismScale;
+        const desiredY = groundY + standH + Math.sin(t * 1.6) * 0.05;
+        spider.pos.y += (desiredY - spider.pos.y) * Math.min(1, dt * 5.2);
+
+        spiderRoot.position.copy(spider.pos);
+        spiderRoot.rotation.y = spider.yaw;
+
+        // Subtle terrain slope pitch/roll adaptation
+        const hAhead = getTerrainHeight(spider.pos.x + fwd.x * 1.2, spider.pos.z + fwd.z * 1.2);
+        const slopePitch = Math.max(-0.18, Math.min(0.18, (hAhead - groundY) * 0.22));
+        spiderRoot.rotation.x = -slopePitch;
+        spiderRoot.updateMatrixWorld(true);
+
+        // Sensory palps sweeping
+        palps.forEach((pl) => {
+          pl.pivot.rotation.y = pl.side * (0.22 + Math.sin(t * 2.8 + (pl.side > 0 ? 0 : 1.5)) * 0.18);
+        });
+
+        rovSpotlight.position.set(spider.pos.x + 5, spider.pos.y + 21, spider.pos.z + 6);
+        rovSpotlight.target.position.copy(spider.pos);
+        spiderGutLight.position.copy(spider.pos).add(new THREE.Vector3(0, 0.4, 0));
+
+        // 4. 8-Leg Gait, 3D IK, Diverticula Boluses & Hemolymph Pulses
+        const steppingCount = legs.filter((l) => l.stepProgress < 1).length;
+
+        legs.forEach((leg, idx) => {
+          const idealW = new THREE.Vector3(leg.side * PAIR_SPREAD_X[leg.pair], 0, PAIR_SPREAD_Z[leg.pair])
+            .applyMatrix4(spiderRoot.matrixWorld)
+            .addScaledVector(spider.vel, 0.34);
+          idealW.y = getTerrainHeight(idealW.x, idealW.z);
+
+          const footErr = Math.hypot(idealW.x - leg.footPos.x, idealW.z - leg.footPos.z);
+          const adjBusy = legs.some(
+            (o) => o !== leg && o.stepProgress < 0.72 && o.side === leg.side && Math.abs(o.pair - leg.pair) <= 1
+          );
+
+          if (leg.stepProgress >= 1 && footErr > 1.25 * state.gigantismScale && steppingCount < 3 && !adjBusy) {
+            leg.stepStart.copy(leg.footPos);
+            leg.stepTarget.copy(idealW);
+            leg.stepProgress = 0;
+          }
+
+          if (leg.stepProgress < 1) {
+            leg.stepProgress = Math.min(1, leg.stepProgress + dt * 3.2);
+            const st = leg.stepProgress;
+            const ease = st * st * (3 - 2 * st);
+            const lift = Math.sin(st * Math.PI) * 0.76 * state.gigantismScale;
+            leg.footPos.lerpVectors(leg.stepStart, leg.stepTarget, ease);
+            leg.footPos.y = getTerrainHeight(leg.footPos.x, leg.footPos.z) + lift;
+
+            if (leg.stepProgress >= 1) {
+              spawnSedimentPuff(leg.footPos);
+              audioEngine.playStepPulse();
+            }
+          } else {
+            leg.footPos.y = getTerrainHeight(leg.footPos.x, leg.footPos.z);
+          }
+
+          const hipW = leg.hipLocal.clone().applyMatrix4(spiderRoot.matrixWorld);
+          const kneeW = solve3DIK(hipW, leg.footPos, leg.side, state.gigantismScale);
+          leg.kneePos.copy(kneeW);
+
+          orientLimb(leg.upper, hipW, kneeW, state.gigantismScale);
+          orientLimb(leg.lower, kneeW, leg.footPos, state.gigantismScale);
+          leg.midCollar.position.copy(kneeW);
+          leg.midCollar.scale.setScalar(state.gigantismScale);
+          leg.claw.position.copy(leg.footPos).add(new THREE.Vector3(0, 0.12, 0));
+          leg.claw.scale.setScalar(state.gigantismScale);
+
+          // Nutrient Bolus Waves along Leg Diverticula
+          leg.boluses.forEach((bm, bIdx) => {
+            bm.visible = state.xrayMode;
+            if (!state.xrayMode) return;
+            const frac = (t * 0.34 + bIdx * 0.33 + idx * 0.11) % 1;
+            if (frac < 0.48) bm.position.lerpVectors(hipW, kneeW, frac / 0.48);
+            else bm.position.lerpVectors(kneeW, leg.footPos, (frac - 0.48) / 0.52);
+            const boost = inFeedingRange ? 1.38 : 1.0;
+            bm.scale.setScalar(boost * state.gigantismScale);
+          });
+
+          // Hemolymph Circulation Pulses
+          leg.hemoPulses.forEach((hm, hIdx) => {
+            hm.visible = state.xrayMode;
+            if (!state.xrayMode) return;
+            const hf = (t * 0.52 + hIdx * 0.5 + idx * 0.17) % 1;
+            hm.position.lerpVectors(kneeW, leg.footPos, hf);
+            hm.scale.setScalar(0.85 * state.gigantismScale);
+          });
+        });
+
+        // 5. Proboscis Articulation & Suctorial Fluid Extraction
+        if (inFeedingRange) {
+          spider.probExt = Math.min(1, spider.probExt + dt * 2.0);
+          const preyPt = spider.preyTarget.group.position.clone().add(new THREE.Vector3(0, 0.42, 0));
+          probPivot.lookAt(preyPt);
+          const curTip = probPivot.getWorldPosition(new THREE.Vector3());
+          const distTip = curTip.distanceTo(preyPt);
+          probPivot.scale.set(1, 1, Math.min(1.68, 0.65 + (distTip / (1.48 * state.gigantismScale)) * spider.probExt));
+
+          if (spider.probExt > 0.78) {
+            valProboscisState.textContent = 'SUCTION';
+            valProboscisState.style.color = '#fbbf24';
+            const pr = spider.preyTarget;
+            pr.fluid = Math.max(0, pr.fluid - dt * 0.24);
+            state.nutrients = Math.min(100, state.nutrients + dt * 9.0);
+            diverticulaMat.emissiveIntensity = 1.7 + Math.sin(t * 7) * 0.45;
+            spiderGutLight.intensity = 2.4 + Math.sin(t * 7) * 0.5;
+
+            spider.suctionTimer += dt;
+            if (spider.suctionTimer > 0.35) {
+              spider.suctionTimer = 0;
+              audioEngine.playSuctionTick();
+            }
+
+            suctionDroplets.forEach((dr, dIdx) => {
+              dr.visible = true;
+              const u = (t * 0.9 + dIdx * 0.17) % 1;
+              dr.position.set(0, 0, 1.42 * (1 - u));
+            });
+
+            if (pr.fluid <= 0.01) {
+              pr.fluid = 0;
+              pr.drained = true;
+              pr.mat.color.setHex(0x94a3b8);
+              pr.mat.emissive.setHex(0x0f172a);
+              pr.mat.opacity = 0.24;
+              state.preyDrained += 1;
+              showToast(`Extracted ${pr.label} — translucent hollow husk remains`);
+              spider.preyTarget = null;
+            }
+          } else {
+            valProboscisState.textContent = 'PIERCING';
+            valProboscisState.style.color = '#fb7185';
+          }
+        } else {
+          spider.probExt = Math.max(0, spider.probExt - dt * 2.4);
+          probPivot.rotation.set(0.3, 0, 0);
+          probPivot.scale.set(1, 1, 0.72 + spider.probExt * 0.3);
+          suctionDroplets.forEach((dr) => (dr.visible = false));
+          diverticulaMat.emissiveIntensity = 1.2;
+          spiderGutLight.intensity = 1.65;
+          state.nutrients = Math.max(14, state.nutrients - dt * 0.35);
+          valProboscisState.textContent = horizDist > 0.45 ? 'MOVING' : 'IDLE';
+          valProboscisState.style.color = '#fb7185';
+        }
+
+        // Peristaltic rings along proboscis
+        peristalsisRings.forEach((ring, rIdx) => {
+          ring.visible = state.xrayMode;
+          if (!state.xrayMode) return;
+          const u = (t * 0.75 + rIdx * 0.33) % 1;
+          ring.position.set(0, 0, 0.15 + u * 1.25);
+          ring.scale.setScalar(0.9 + Math.sin(u * Math.PI) * 0.22);
+        });
+
+        // 6. Cuticular O2 Diffusion Around Walking Legs
+        o2Points.visible = state.xrayMode;
+        if (state.xrayMode) {
+          const oArr = o2Geo.attributes.position;
+          for (let i = 0; i < O2_COUNT; i++) {
+            const it = o2Items[i];
+            it.p += dt * 0.9;
+            if (it.p >= 1) {
+              it.p = 0;
+              it.legIdx = Math.floor(Math.random() * legs.length);
+              it.t = Math.random();
+            }
+            const lg = legs[it.legIdx];
+            const surf = new THREE.Vector3().lerpVectors(lg.kneePos, lg.footPos, it.t);
+            const cur = surf.clone().addScaledVector(it.offset, 1 - it.p);
+            oArr.setXYZ(i, cur.x, cur.y, cur.z);
+          }
+          oArr.needsUpdate = true;
+        }
+
+        // 7. Camera Preset Tracking
+        if (state.cameraMode !== 'free') {
+          const sp = spider.pos;
+          const camGoal = new THREE.Vector3();
+          const lookGoal = sp.clone().add(new THREE.Vector3(0, 0.35, 0));
+
+          if (state.cameraMode === 'chase') {
+            camGoal.set(sp.x - fwd.x * 11 + 5.2, sp.y + 6.0, sp.z - fwd.z * 11 + 6.2);
+          } else if (state.cameraMode === 'leg') {
+            const rl = legs[1];
+            lookGoal.copy(rl.kneePos);
+            camGoal.copy(rl.kneePos).add(new THREE.Vector3(3.1, 1.4, 3.5));
+          } else if (state.cameraMode === 'macro') {
+            lookGoal.copy(sp).addScaledVector(fwd, 1.8);
+            camGoal.copy(sp).addScaledVector(fwd, 4.6).add(new THREE.Vector3(2.1, 1.35, 0));
+          } else if (state.cameraMode === 'sonar') {
+            camGoal.set(sp.x, sp.y + 18.5, sp.z + 0.1);
+          }
+
+          camera.position.lerp(camGoal, Math.min(1, dt * 3.2));
+          controls.target.lerp(lookGoal, Math.min(1, dt * 4.5));
+        }
+
+        // 8. Telemetry & Prey Inspector Updates
+        const nutPct = Math.round(state.nutrients);
+        barNutrients.style.width = `${nutPct}%`;
+        valNutrients.textContent = `${nutPct}%`;
+
+        const oxyPct = Math.round(92 + Math.sin(t * 1.1) * 4);
+        barOxygen.style.width = `${oxyPct}%`;
+        valOxygen.textContent = `${oxyPct}%`;
+
+        const normDepth = (state.depthMeters - 200) / (3500 - 200);
+        const spanCm = (32 + normDepth * 38).toFixed(1);
+        valSpanPrey.textContent = `${spanCm} cm · ${state.preyDrained}`;
+
+        const activePrey = spider.preyTarget && !spider.preyTarget.drained ? spider.preyTarget : nearestPrey(16);
+        if (activePrey) {
+          const fPct = Math.round(activePrey.fluid * 100);
+          preyTargetInfo.textContent = `${activePrey.label} (${activePrey.drained ? 'Hollow Husk' : 'Active Prey'})`;
+          preyFluidPct.textContent = `${fPct}%`;
+          preyFluidFill.style.width = `${fPct}%`;
+        } else {
+          preyTargetInfo.textContent = 'No prey in immediate range — click prey or press Feed';
+          preyFluidPct.textContent = '—';
+          preyFluidFill.style.width = '0%';
+        }
+      }
+
+      function renderLoop(now) {
+        requestAnimationFrame(renderLoop);
+        const rawDt = (now - lastTime) / 1000;
+        lastTime = now;
+        stepSimulation(rawDt);
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        syncChitinAppearance();
+        requestAnimationFrame(renderLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
